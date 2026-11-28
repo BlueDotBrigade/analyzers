@@ -297,6 +297,95 @@ public class Example
             await test.RunAsync();
         }
 
+        [TestMethod]
+        public async Task NamespaceName_Fail_ForEachDeclarationAndBlockedPart()
+        {
+            var test = CreateInlineTest("""
+namespace Company.CustSpace.CustArea;
+public class One { }
+""");
+            test.TestState.Sources.Add(("Second.cs", """
+namespace Company.CustSpace.CustArea
+{
+    public class Two { }
+}
+"""));
+
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(1, 19, 1, 28));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(1, 29, 1, 37));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithLocation("Second.cs", 1, 19));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithLocation("Second.cs", 1, 29));
+
+            await test.RunAsync();
+        }
+
+        [TestMethod]
+        public async Task TypeParameterName_Fail_When_UsingBlockedTerm()
+        {
+            var test = CreateInlineTest("""
+namespace Sample;
+
+public class Holder<CustItem> { }
+""");
+
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(3, 21, 3, 29));
+
+            await test.RunAsync();
+        }
+
+        [TestMethod]
+        public async Task LocalFunctionName_Fail_When_UsingBlockedTerm()
+        {
+            var test = CreateInlineTest("""
+namespace Sample;
+
+public class Example
+{
+    public int Process()
+    {
+        int CustLocalFunction() => 1;
+        return CustLocalFunction();
+    }
+}
+""");
+
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(7, 13, 7, 30));
+
+            await test.RunAsync();
+        }
+
+        [TestMethod]
+        public async Task LambdaParameterName_Fail_When_UsingBlockedTerm()
+        {
+            var test = CreateInlineTest("""
+namespace Sample;
+
+public class Example
+{
+    public void Process()
+    {
+        System.Func<int, int> simple = CustInput => CustInput;
+        System.Func<int, int, int> parenthesized = (CustFirst, CustSecond) => 1;
+    }
+}
+""");
+
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(7, 40, 7, 49));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(8, 53, 8, 62));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(8, 64, 8, 74));
+
+            await test.RunAsync();
+        }
+
         private static CSharpAnalyzerVerifier.Test CreateTest(string code)
         {
             var test = new CSharpAnalyzerVerifier.Test
@@ -306,6 +395,25 @@ public class Example
 
             var xml = new Daten().AsString("dsl-prefer-customer-block-cust.xml");
 
+            test.TestState.AdditionalFiles.Add(("src/TestProj/dsl.config.xml", xml));
+            test.TestState.AdditionalFiles.Add(("/.editorconfig", "build_property.MSBuildProjectDirectory = src/TestProj"));
+
+            return test;
+        }
+
+        private static CSharpAnalyzerVerifier.Test CreateInlineTest(string code)
+        {
+            var test = new CSharpAnalyzerVerifier.Test
+            {
+                TestCode = code,
+            };
+
+            const string xml = """
+<?xml version="1.0" encoding="utf-8"?>
+<dsl>
+  <term prefer="Customer" block="Cust" case="sensitive" />
+</dsl>
+""";
             test.TestState.AdditionalFiles.Add(("src/TestProj/dsl.config.xml", xml));
             test.TestState.AdditionalFiles.Add(("/.editorconfig", "build_property.MSBuildProjectDirectory = src/TestProj"));
 

@@ -104,10 +104,31 @@ public sealed class DslTerminologyAnalyzer : DiagnosticAnalyzer
                 {
                     return;
                 }
+                if (symbol is IMethodSymbol localFunction && localFunction.MethodKind == MethodKind.LocalFunction)
+                {
+                    return;
+                }
+                if (symbol is IParameterSymbol parameter &&
+                    parameter.ContainingSymbol is IMethodSymbol containingMethod &&
+                    containingMethod.MethodKind == MethodKind.AnonymousFunction)
+                {
+                    return;
+                }
 
-                ReportIfViolation(symbolCtx.ReportDiagnostic, symbol.Locations[0], symbol.Name, validator);
+                if (symbol.Kind == SymbolKind.Namespace)
+                {
+                    foreach (var location in symbol.Locations)
+                    {
+                        ReportIfViolation(symbolCtx.ReportDiagnostic, location, symbol.Name, validator);
+                    }
+                }
+                else
+                {
+                    ReportIfViolation(symbolCtx.ReportDiagnostic, symbol.Locations[0], symbol.Name, validator);
+                }
 
-            }, SymbolKind.NamedType, SymbolKind.Method, SymbolKind.Field, SymbolKind.Property, SymbolKind.Parameter);
+            }, SymbolKind.NamedType, SymbolKind.Method, SymbolKind.Field, SymbolKind.Property,
+                SymbolKind.Parameter, SymbolKind.Namespace);
 
             // Locals (skip fields; handled by symbol action)
             startCtx.RegisterSyntaxNodeAction(syntaxCtx =>
@@ -125,6 +146,51 @@ public sealed class DslTerminologyAnalyzer : DiagnosticAnalyzer
                 ReportIfViolation(syntaxCtx.ReportDiagnostic, declarator.Identifier.GetLocation(), name, validator);
 
             }, SyntaxKind.VariableDeclarator);
+
+            startCtx.RegisterSyntaxNodeAction(syntaxCtx =>
+            {
+                if (rules.Count == 0) return;
+
+                var typeParameter = (TypeParameterSyntax)syntaxCtx.Node;
+                ReportIfViolation(
+                    syntaxCtx.ReportDiagnostic,
+                    typeParameter.Identifier.GetLocation(),
+                    typeParameter.Identifier.ValueText,
+                    validator);
+
+            }, SyntaxKind.TypeParameter);
+
+            startCtx.RegisterSyntaxNodeAction(syntaxCtx =>
+            {
+                if (rules.Count == 0) return;
+
+                var localFunction = (LocalFunctionStatementSyntax)syntaxCtx.Node;
+                ReportIfViolation(
+                    syntaxCtx.ReportDiagnostic,
+                    localFunction.Identifier.GetLocation(),
+                    localFunction.Identifier.ValueText,
+                    validator);
+
+            }, SyntaxKind.LocalFunctionStatement);
+
+            startCtx.RegisterSyntaxNodeAction(syntaxCtx =>
+            {
+                if (rules.Count == 0) return;
+
+                var parameter = (ParameterSyntax)syntaxCtx.Node;
+                if (parameter.Parent is not LambdaExpressionSyntax &&
+                    parameter.Parent?.Parent is not LambdaExpressionSyntax)
+                {
+                    return;
+                }
+
+                ReportIfViolation(
+                    syntaxCtx.ReportDiagnostic,
+                    parameter.Identifier.GetLocation(),
+                    parameter.Identifier.ValueText,
+                    validator);
+
+            }, SyntaxKind.Parameter);
         });
     }
 
