@@ -254,7 +254,7 @@ namespace BlueDotBrigade.Analyzers.Dsl
         }
 
         [TestMethod]
-        public void Parse_SkipsTerm_When_BlockAndAliasesAreMissing()
+        public void Parse_ThrowsDslParseException_When_TermBlockAndAliasesAreMissing()
         {
             const string xml = """
                 <dsl>
@@ -262,9 +262,16 @@ namespace BlueDotBrigade.Analyzers.Dsl
                 </dsl>
                 """;
 
-            var rules = DslRuleParser.Parse(xml);
-
-            Assert.AreEqual(0, rules.Count);
+            try
+            {
+                DslRuleParser.Parse(xml);
+                Assert.Fail("Expected DslParseException was not thrown");
+            }
+            catch (DslParseException exception)
+            {
+                Assert.AreEqual(2, exception.LineNumber);
+                Assert.IsTrue(exception.Message.Contains("line 2, position", System.StringComparison.Ordinal));
+            }
         }
 
         [TestMethod]

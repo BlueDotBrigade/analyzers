@@ -12,6 +12,14 @@ If the DSL file isn’t found, the analyzer reports a configuration warning and 
 
 ---
 
+## 🚨 Diagnostics
+
+- `BDB000` — Expected DSL file not found.
+- `BDB001` — Identifier contains a blocked term from the DSL.
+- `BDB002` — DSL file exists but is invalid and could not be parsed.
+
+---
+
 ## ⚙️ Example DSL Configuration
 
 ```xml
@@ -74,7 +82,7 @@ Place your files accordingly:
 - Solution-level: `$(SolutionDir)/dsl.config.xml`
 - Project-level: `$(ProjectDir)/dsl.config.xml`
 
-If neither file exists, you’ll see warning `RC000` with a sample DSL, and no identifiers will be flagged.
+If neither file exists, you’ll see warning `BDB000` with a sample DSL, and no identifiers will be flagged.
 
 ### One file for spelling and vocabulary
 

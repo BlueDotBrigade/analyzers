@@ -2,6 +2,7 @@ namespace BlueDotBrigade.Analyzers.Dsl;
 
 using System;
 using System.Collections.Generic;
+using System.Xml;
 using System.Xml.Linq;
 
 /// <summary>
@@ -29,7 +30,7 @@ public static class DslRuleParser
     /// <exception cref="System.Xml.XmlException">Thrown when the XML content is invalid.</exception>
     public static List<TerminologyRule> Parse(string xmlContent)
     {
-        var doc = XDocument.Parse(xmlContent);
+        var doc = XDocument.Parse(xmlContent, LoadOptions.SetLineInfo);
         return ParseDocument(doc);
     }
 
@@ -70,13 +71,27 @@ public static class DslRuleParser
                 list.Add(new TerminologyRule(blockedAttr, prefer, caseSensitive));
             }
 
+            var hasAliasWithBlock = false;
             foreach (var alias in t.Elements("alias"))
             {
                 var blocked = (string)alias.Attribute("block");
                 if (!string.IsNullOrWhiteSpace(blocked))
                 {
+                    hasAliasWithBlock = true;
                     list.Add(new TerminologyRule(blocked, prefer, caseSensitive));
                 }
+            }
+
+            if (string.IsNullOrWhiteSpace(blockedAttr) && !hasAliasWithBlock)
+            {
+                var lineInfo = (IXmlLineInfo)t;
+                var locationSuffix = lineInfo.HasLineInfo()
+                    ? $" (line {lineInfo.LineNumber}, position {lineInfo.LinePosition})"
+                    : string.Empty;
+                throw new DslParseException(
+                    $"Element 'term' is invalid: expected a non-empty 'block' attribute or at least one 'alias' element with a non-empty 'block' attribute{locationSuffix}.",
+                    lineInfo.HasLineInfo() ? lineInfo.LineNumber : null,
+                    lineInfo.HasLineInfo() ? lineInfo.LinePosition : null);
             }
         }
 
