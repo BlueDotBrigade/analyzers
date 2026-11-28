@@ -43,6 +43,11 @@ public static class DslRuleParser
         var list = new List<TerminologyRule>();
         var root = doc.Root;
 
+        if (root is not null && string.Equals(root.Name.LocalName, "Dictionary", StringComparison.OrdinalIgnoreCase))
+        {
+            return ParseDictionary(root);
+        }
+
         if (root is null || !string.Equals(root.Name.LocalName, "dsl", StringComparison.OrdinalIgnoreCase))
         {
             return list;
@@ -76,5 +81,77 @@ public static class DslRuleParser
         }
 
         return list;
+    }
+
+    /// <summary>
+    /// Reads the blocked terms from a Code Analysis dictionary, the file Text.Analyzers reads for CA1704,
+    /// so one file is the single source of truth for both spelling and vocabulary.
+    /// </summary>
+    /// <remarks>
+    /// Two sources of blocked terms:
+    /// <list type="bullet">
+    ///   <item>A recognized word's <c>InsteadOf</c> attribute: the terms it replaces, separated by spaces.</item>
+    ///   <item>Microsoft's own <c>Deprecated</c> terms, with their <c>PreferredAlternate</c>.</item>
+    /// </list>
+    /// Terms are case-sensitive unless <c>Case="Insensitive"</c>. Text.Analyzers reads only each word's text,
+    /// so it ignores both attributes and the <c>Deprecated</c> section.
+    /// <code>
+    /// &lt;Dictionary&gt;
+    ///   &lt;Words&gt;
+    ///     &lt;Recognized&gt;
+    ///       &lt;Word InsteadOf="TSV"&gt;Tsv&lt;/Word&gt;
+    ///       &lt;Word InsteadOf="Deselect" Case="Insensitive"&gt;Unselect&lt;/Word&gt;
+    ///     &lt;/Recognized&gt;
+    ///     &lt;Deprecated&gt;
+    ///       &lt;Term PreferredAlternate="Timestamp"&gt;TimeStamp&lt;/Term&gt;
+    ///     &lt;/Deprecated&gt;
+    ///   &lt;/Words&gt;
+    /// &lt;/Dictionary&gt;
+    /// </code>
+    /// </remarks>
+    private static List<TerminologyRule> ParseDictionary(XElement root)
+    {
+        var list = new List<TerminologyRule>();
+        var words = root.Elements("Words");
+
+        foreach (var word in words.Elements("Recognized").Elements("Word"))
+        {
+            var insteadOf = (string)word.Attribute("InsteadOf");
+            if (!string.IsNullOrWhiteSpace(insteadOf))
+            {
+                foreach (var blocked in insteadOf.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    AddOnce(list, blocked, word.Value.Trim(), IsCaseSensitive(word));
+                }
+            }
+        }
+
+        foreach (var term in words.Elements("Deprecated").Elements("Term"))
+        {
+            AddOnce(list, term.Value.Trim(), ((string)term.Attribute("PreferredAlternate"))?.Trim(), IsCaseSensitive(term));
+        }
+
+        return list;
+    }
+
+    private static bool IsCaseSensitive(XElement element)
+        => !string.Equals((string)element.Attribute("Case"), "Insensitive", StringComparison.OrdinalIgnoreCase);
+
+    private static void AddOnce(List<TerminologyRule> list, string blocked, string preferred, bool caseSensitive)
+    {
+        if (string.IsNullOrWhiteSpace(blocked) || string.IsNullOrWhiteSpace(preferred))
+        {
+            return;
+        }
+
+        foreach (var rule in list)
+        {
+            if (string.Equals(rule.Blocked, blocked, StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+
+        list.Add(new TerminologyRule(blocked, preferred, caseSensitive));
     }
 }

@@ -7,6 +7,98 @@ namespace BlueDotBrigade.Analyzers.Dsl
     [TestClass]
     public class DslRuleParserTests
     {
+        #region Code Analysis Dictionary
+
+        [TestMethod]
+        public void Parse_ReturnsRules_When_DictionaryWordHasInsteadOf()
+        {
+            const string xml = """
+                <Dictionary>
+                    <Words>
+                        <Recognized>
+                            <Word>Formatter</Word>
+                            <Word InsteadOf="TSV">Tsv</Word>
+                            <Word InsteadOf="MetaData metaData">Metadata</Word>
+                            <Word InsteadOf="Deselect" Case="Insensitive">Unselect</Word>
+                        </Recognized>
+                    </Words>
+                </Dictionary>
+                """;
+
+            var rules = DslRuleParser.Parse(xml);
+
+            Assert.AreEqual(4, rules.Count);
+            Assert.AreEqual("TSV", rules[0].Blocked);
+            Assert.AreEqual("Tsv", rules[0].Preferred);
+            Assert.IsTrue(rules[0].CaseSensitive);
+            Assert.AreEqual("MetaData", rules[1].Blocked);
+            Assert.AreEqual("metaData", rules[2].Blocked);
+            Assert.AreEqual("Metadata", rules[2].Preferred);
+            Assert.AreEqual("Deselect", rules[3].Blocked);
+            Assert.IsFalse(rules[3].CaseSensitive);
+        }
+
+        [TestMethod]
+        public void Parse_ReturnsRules_When_DictionaryHasMicrosoftDeprecatedTerms()
+        {
+            // An existing FxCop dictionary works with no edits.
+            const string xml = """
+                <Dictionary>
+                    <Words>
+                        <Deprecated>
+                            <Term PreferredAlternate="Timestamp">TimeStamp</Term>
+                            <Term PreferredAlternate="Unselect" Case="Insensitive">Deselect</Term>
+                        </Deprecated>
+                    </Words>
+                </Dictionary>
+                """;
+
+            var rules = DslRuleParser.Parse(xml);
+
+            Assert.AreEqual(2, rules.Count);
+            Assert.AreEqual("TimeStamp", rules[0].Blocked);
+            Assert.AreEqual("Timestamp", rules[0].Preferred);
+            Assert.IsTrue(rules[0].CaseSensitive);
+            Assert.IsFalse(rules[1].CaseSensitive);
+        }
+
+        [TestMethod]
+        public void Parse_ReturnsOneRule_When_TermIsBlockedInBothPlaces()
+        {
+            const string xml = """
+                <Dictionary>
+                    <Words>
+                        <Recognized><Word InsteadOf="TSV">Tsv</Word></Recognized>
+                        <Deprecated><Term PreferredAlternate="Tsv">TSV</Term></Deprecated>
+                    </Words>
+                </Dictionary>
+                """;
+
+            var rules = DslRuleParser.Parse(xml);
+
+            Assert.AreEqual(1, rules.Count);
+        }
+
+        [TestMethod]
+        public void Parse_ReturnsNoRules_When_DictionaryBlocksNothing()
+        {
+            const string xml = """
+                <Dictionary>
+                    <Words>
+                        <Unrecognized><Word>Cnt</Word></Unrecognized>
+                        <Recognized><Word>Tsv</Word></Recognized>
+                        <Compound><Term CompoundAlternate="FileName">filename</Term></Compound>
+                    </Words>
+                </Dictionary>
+                """;
+
+            var rules = DslRuleParser.Parse(xml);
+
+            Assert.AreEqual(0, rules.Count);
+        }
+
+        #endregion
+
         #region Valid XML Parsing
 
         [TestMethod]
