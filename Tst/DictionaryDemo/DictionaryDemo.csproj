@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+  One file for both analyzers (#15):
+  - Text.Analyzers (CA1704, spelling) reads CustomDictionary.xml because its name contains "custom" or "dictionary".
+  - BlueDotBrigade.Analyzers (BDB001, vocabulary) reads it because AnalyzerDslFileName names it.
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AnalyzerDslFileName>CustomDictionary.xml</AnalyzerDslFileName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Src\BlueDotBrigade.Analyzers\BlueDotBrigade.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+    <PackageReference Include="Text.Analyzers" Version="5.6.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="CustomDictionary.xml" />
+  </ItemGroup>
+
+</Project>

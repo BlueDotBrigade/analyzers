@@ -76,6 +76,34 @@ Place your files accordingly:
 
 If neither file exists, you’ll see warning `RC000` with a sample DSL, and no identifiers will be flagged.
 
+### One file for spelling and vocabulary
+
+> **Proof of concept (#15).** The design is not decided: this tries one of the candidates in #15.
+
+A project that also runs Text.Analyzers (CA1704, spelling) can keep its terms in the Code Analysis dictionary that Text.Analyzers reads, Microsoft's [dictionary format](https://learn.microsoft.com/previous-versions/visualstudio/visual-studio-2015/code-quality/how-to-customize-the-code-analysis-dictionary). Name it in `AnalyzerDslFileName`: its root element, `<Dictionary>`, tells the analyzer which format it is.
+
+```xml
+<Dictionary>
+  <Words>
+    <Recognized>
+      <Word InsteadOf="TSV">Tsv</Word>
+      <Word InsteadOf="MetaData metaData">Metadata</Word>
+      <Word InsteadOf="Deselect" Case="Insensitive">Unselect</Word>
+    </Recognized>
+    <Deprecated>
+      <Term PreferredAlternate="Timestamp">TimeStamp</Term>
+    </Deprecated>
+  </Words>
+</Dictionary>
+```
+
+- `InsteadOf` lists the terms a word replaces, separated by spaces. `Case="Insensitive"` matches any case.
+- Microsoft's own `Deprecated` terms are read too, so an existing FxCop dictionary works with no edits.
+- Text.Analyzers reads only each word's text, so it ignores both attributes and `Deprecated`. Don't nest elements inside `<Word>`: Text.Analyzers would read their text as part of the word.
+- Text.Analyzers finds the file only if its name contains "custom" or "dictionary".
+
+`Tst/DictionaryDemo` shows both analyzers reading one file.
+
 ---
 
 ## 🛠 Command-line helper

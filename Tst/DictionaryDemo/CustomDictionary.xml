@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Microsoft's Code Analysis dictionary format, read by two analyzers:
+- Text.Analyzers reads only the text of each Recognized and Unrecognized word.
+- BlueDotBrigade.Analyzers reads each word's InsteadOf and Case, and Microsoft's Deprecated terms.
+-->
+<Dictionary>
+  <Words>
+    <Unrecognized>
+      <Word>Cnt</Word>
+    </Unrecognized>
+    <Recognized>
+      <Word>Formatter</Word>
+      <Word InsteadOf="TSV">Tsv</Word>
+      <Word InsteadOf="MetaData metaData">Metadata</Word>
+      <Word InsteadOf="Deselect" Case="Insensitive">Unselect</Word>
+    </Recognized>
+    <Deprecated>
+      <Term PreferredAlternate="Timestamp">TimeStamp</Term>
+    </Deprecated>
+  </Words>
+</Dictionary>
