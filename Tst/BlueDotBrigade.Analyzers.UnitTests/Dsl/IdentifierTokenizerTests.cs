@@ -25,6 +25,8 @@ namespace BlueDotBrigade.Analyzers.Dsl
         [DataRow("value", "value")]
         [DataRow("Value_2_Count", "Value|2|Count")]
         [DataRow("数据Cust", "数据|Cust")]
+        [DataRow("नाम", "नाम")]
+        [DataRow("cafe\u0301Cust", "cafe\u0301|Cust")]
         public void Split_ReturnsWords(string identifier, string expected)
         {
             var words = IdentifierTokenizer.Split(identifier)

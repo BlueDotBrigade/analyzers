@@ -885,6 +885,7 @@ namespace BlueDotBrigade.Analyzers.Dsl
         [DataRow("BUILD_NUMBER", "UI", "Ui")]
         [DataRow("ClientName", "Cli", "CommandLine")]
         [DataRow("MetaDatabase", "MetaData", "Metadata")]
+        [DataRow("नाम", "न", "Na")]
         public void GetViolation_ReturnsNull_When_BlockedTermIsPartOfAWord(string identifier, string blocked, string preferred)
         {
             var validator = new TerminologyValidator(new List<TerminologyRule>

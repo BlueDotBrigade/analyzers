@@ -1,6 +1,7 @@
 namespace BlueDotBrigade.Analyzers.Dsl;
 
 using System.Collections.Generic;
+using System.Globalization;
 
 /// <summary>
 /// Splits an identifier into the words a reader sees in it.
@@ -13,6 +14,7 @@ using System.Collections.Generic;
 ///   <item>where letters change to digits, or digits to letters: <c>Utf8Text</c> is <c>Utf</c>, <c>8</c>, <c>Text</c>.</item>
 ///   <item>at any character that is neither a letter nor a digit, such as an underscore, which belongs to no word: <c>BUILD_NUMBER</c> is <c>BUILD</c>, <c>NUMBER</c>.</item>
 /// </list>
+/// A combining mark, such as the vowel sign in <c>नाम</c> or an accent written as its own character, belongs to the letter before it.
 /// </remarks>
 internal static class IdentifierTokenizer
 {
@@ -26,7 +28,7 @@ internal static class IdentifierTokenizer
 
         for (var i = 0; i < identifier.Length; i++)
         {
-            if (!char.IsLetterOrDigit(identifier[i]))
+            if (!IsWordCharacter(identifier[i]))
             {
                 if (start >= 0)
                 {
@@ -53,6 +55,17 @@ internal static class IdentifierTokenizer
         return words;
     }
 
+    private static bool IsWordCharacter(char c)
+        => char.IsLetterOrDigit(c) || IsCombiningMark(c);
+
+    private static bool IsCombiningMark(char c)
+    {
+        var category = CharUnicodeInfo.GetUnicodeCategory(c);
+        return category == UnicodeCategory.NonSpacingMark
+            || category == UnicodeCategory.SpacingCombiningMark
+            || category == UnicodeCategory.EnclosingMark;
+    }
+
     /// <summary>
     /// Whether a new word starts at <paramref name="index"/>, given that it and the character before it are letters or digits.
     /// </summary>
@@ -60,6 +73,11 @@ internal static class IdentifierTokenizer
     {
         var previous = identifier[index - 1];
         var current = identifier[index];
+
+        if (IsCombiningMark(current))
+        {
+            return false;
+        }
 
         if (char.IsDigit(previous) != char.IsDigit(current))
         {
