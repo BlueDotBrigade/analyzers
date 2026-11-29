@@ -7,9 +7,11 @@ using System.Collections.Generic;
 /// Validates identifiers against terminology rules to ensure blocked terms are not used.
 /// </summary>
 /// <remarks>
-/// This validator checks if an identifier contains any blocked terms and reports violations.
-/// It supports both case-sensitive and case-insensitive matching, and handles edge cases
-/// where the preferred term contains the blocked term (e.g., "Customer" containing "Cust").
+/// A blocked term matches only a whole word of the identifier, or a run of whole words,
+/// as <see cref="IdentifierTokenizer"/> splits it: <c>TSV</c> matches <c>TSVReader</c> but not <c>OBTSVS</c>,
+/// and <c>MetaData</c> matches <c>Meta</c> + <c>Data</c> in <c>RecordMetaDataStore</c>.
+/// Matching is case-sensitive or case-insensitive, as the rule says. A blocked term that starts
+/// the preferred term at the same position is not reported (e.g., "Customer" containing "Cust").
 /// </remarks>
 public sealed class TerminologyValidator
 {
@@ -36,8 +38,15 @@ public sealed class TerminologyValidator
             return null;
         }
 
+        var words = IdentifierTokenizer.Split(identifierName);
+
         foreach (var rule in _rules)
         {
+            if (string.IsNullOrEmpty(rule.Blocked))
+            {
+                continue;
+            }
+
             var comparison = rule.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
             // Fast-path: if the identifier is exactly the preferred term, do not report
@@ -46,22 +55,20 @@ public sealed class TerminologyValidator
                 continue;
             }
 
-            var searchStart = 0;
-            while (true)
+            foreach (var word in words)
             {
-                var idx = identifierName.IndexOf(rule.Blocked, searchStart, comparison);
-                if (idx < 0)
+                var start = word.Start;
+
+                if (!IsWholeWordsAt(identifierName, words, start, rule.Blocked, comparison))
                 {
-                    break;
+                    continue;
                 }
 
-                // If this blocked occurrence aligns with the preferred term at the same position,
-                // treat it as allowed (e.g., "Customer" contains "Cust" at index 0 but is preferred)
+                // If this blocked occurrence starts the preferred term at the same position,
+                // treat it as allowed (e.g., blocking "Meta" allows the "Meta" in "MetaDataStore" when "MetaData" is preferred)
                 if (!string.IsNullOrEmpty(rule.Preferred)
-                    && idx + rule.Preferred.Length <= identifierName.Length
-                    && identifierName.IndexOf(rule.Preferred, idx, comparison) == idx)
+                    && IsWholeWordsAt(identifierName, words, start, rule.Preferred, comparison))
                 {
-                    searchStart = idx + 1; // continue searching for other blocked occurrences
                     continue;
                 }
 
@@ -71,4 +78,32 @@ public sealed class TerminologyValidator
 
         return null;
     }
+
+    /// <summary>
+    /// Whether <paramref name="term"/> appears at <paramref name="start"/>, which starts a word, and ends where a word ends.
+    /// </summary>
+    private static bool IsWholeWordsAt(
+        string identifier,
+        List<(int Start, int Length)> words,
+        int start,
+        string term,
+        StringComparison comparison)
+        => IsAt(identifier, start, term, comparison) && EndsAtWordEnd(words, start + term.Length);
+
+    private static bool EndsAtWordEnd(List<(int Start, int Length)> words, int end)
+    {
+        foreach (var word in words)
+        {
+            if (word.Start + word.Length == end)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsAt(string identifier, int start, string term, StringComparison comparison)
+        => start + term.Length <= identifier.Length
+           && string.Compare(identifier, start, term, 0, term.Length, comparison) == 0;
 }
