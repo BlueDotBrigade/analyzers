@@ -1004,6 +1004,62 @@ namespace BlueDotBrigade.Analyzers.Dsl
         }
 
         [TestMethod]
+        [DataRow("Utf8", "UTF8", "utf8Reader")]
+        public void FindViolation_ReturnsNull_When_CamelCaseFormOfPreferredAcronymWithDigitIsUsed(string blocked, string preferred, string identifier)
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule(blocked, preferred, true)
+            });
+
+            Assert.IsNull(validator.FindViolation(identifier));
+        }
+
+        [TestMethod]
+        [DataRow("IOS", "iOS", "IOSVersion")]
+        [DataRow("IPhone", "iPhone", "IPhoneService")]
+        [DataRow("customer", "Customer", "customerId")]
+        public void FindViolation_ReturnsViolation_When_BlockedTermDiffersFromPreferredOnlyInFirstLetter(string blocked, string preferred, string identifier)
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule(blocked, preferred, true)
+            });
+
+            var result = validator.FindViolation(identifier);
+
+            Assert.IsNotNull(result);
+            Assert.AreEqual(preferred, result.Preferred);
+        }
+
+        [TestMethod]
+        [DataRow("IOS", "iOS", "iOSVersion")]
+        [DataRow("customer", "Customer", "CustomerId")]
+        public void FindViolation_ReturnsNull_When_PreferredTermDiffersFromBlockedOnlyInFirstLetter(string blocked, string preferred, string identifier)
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule(blocked, preferred, true)
+            });
+
+            Assert.IsNull(validator.FindViolation(identifier));
+        }
+
+        [TestMethod]
+        public void FindViolation_ReturnsViolation_When_SingleLetterIsCamelCaseFormOfBlockedTerm()
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule("X", "Y", true)
+            });
+
+            var result = validator.FindViolation("x");
+
+            Assert.IsNotNull(result);
+            Assert.AreEqual("y", result.Preferred);
+        }
+
+        [TestMethod]
         public void FindViolation_ReturnsPreferredTermUnchanged_When_RuleIsCaseInsensitive()
         {
             var validator = new TerminologyValidator(new List<TerminologyRule>

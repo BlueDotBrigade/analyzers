@@ -69,6 +69,8 @@ Fields, parameters and locals start with a lower-case letter, so a case-sensitiv
 
 You don't need an `alias` for each camel-case form. A preferred acronym is allowed in lower case, as .NET writes it in camel case: preferring `HTTP` and blocking `Http` allows `httpClient`.
 
+Write the blocked term in Pascal case, and its camel-case form is matched for you. A rule whose two terms differ only in the first letter, such as blocking `IOS` and preferring `iOS`, matches the exact case instead.
+
 ---
 
 ## 🧱 Installation

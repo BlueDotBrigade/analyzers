@@ -24,8 +24,8 @@ public sealed class TerminologyRule
     /// Gets a value indicating whether the comparison should be case-sensitive.
     /// </summary>
     /// <remarks>
-    /// When <c>true</c>, "cust" and "Cust" are treated as different terms.
-    /// When <c>false</c>, they are treated as the same term.
+    /// When <c>true</c>, only the first letter's case may differ, so that a term also matches its camel-case form:
+    /// "Cust" matches "cust" but not "CUST". When <c>false</c>, any case matches.
     /// </remarks>
     public bool CaseSensitive { get; }
 

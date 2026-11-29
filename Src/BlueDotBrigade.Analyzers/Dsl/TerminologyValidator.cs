@@ -16,6 +16,17 @@ using System.Collections.Generic;
 /// </remarks>
 public sealed class TerminologyValidator
 {
+    private enum Matching
+    {
+        IgnoreCase,
+
+        /// <summary>Case-sensitive, except for the first letter.</summary>
+        CamelCase,
+
+        /// <summary>Case-sensitive, for a rule whose terms differ only in the first letter's case, such as <c>IOS</c> → <c>iOS</c>.</summary>
+        Exact,
+    }
+
     private readonly List<TerminologyRule> _rules;
 
     /// <summary>
@@ -56,10 +67,12 @@ public sealed class TerminologyValidator
                 continue;
             }
 
+            var matching = GetMatching(rule);
+
             // Fast-path: if the identifier is exactly the preferred term, do not report
             if (!string.IsNullOrEmpty(rule.Preferred)
                 && identifierName.Length == rule.Preferred.Length
-                && IsAt(identifierName, 0, rule.Preferred, rule.CaseSensitive))
+                && IsAt(identifierName, 0, rule.Preferred, matching))
             {
                 continue;
             }
@@ -68,7 +81,7 @@ public sealed class TerminologyValidator
             {
                 var start = word.Start;
 
-                if (!IsWholeWordsAt(identifierName, words, start, rule.Blocked, rule.CaseSensitive))
+                if (!IsWholeWordsAt(identifierName, words, start, rule.Blocked, matching))
                 {
                     continue;
                 }
@@ -76,7 +89,7 @@ public sealed class TerminologyValidator
                 // If this blocked occurrence starts the preferred term at the same position,
                 // treat it as allowed (e.g., blocking "Meta" allows the "Meta" in "MetaDataStore" when "MetaData" is preferred)
                 if (!string.IsNullOrEmpty(rule.Preferred)
-                    && (IsWholeWordsAt(identifierName, words, start, rule.Preferred, rule.CaseSensitive)
+                    && (IsWholeWordsAt(identifierName, words, start, rule.Preferred, matching)
                         || IsCamelCaseAcronymAt(identifierName, words, start, rule.Preferred)))
                 {
                     continue;
@@ -100,8 +113,8 @@ public sealed class TerminologyValidator
         List<(int Start, int Length)> words,
         int start,
         string term,
-        bool caseSensitive)
-        => IsAt(identifier, start, term, caseSensitive) && EndsAtWordEnd(words, start + term.Length);
+        Matching matching)
+        => IsAt(identifier, start, term, matching) && EndsAtWordEnd(words, start + term.Length);
 
     /// <summary>
     /// Whether the identifier has the camel-case form of an acronym at <paramref name="start"/>,
@@ -121,7 +134,7 @@ public sealed class TerminologyValidator
         for (var i = 0; i < preferred.Length; i++)
         {
             var expected = preferred[i];
-            if (!char.IsUpper(expected) || identifier[start + i] != char.ToLowerInvariant(expected))
+            if (char.IsLower(expected) || identifier[start + i] != char.ToLowerInvariant(expected))
             {
                 return false;
             }
@@ -145,22 +158,47 @@ public sealed class TerminologyValidator
 
     /// <summary>
     /// Whether <paramref name="term"/> appears at <paramref name="start"/>. A case-sensitive term
-    /// also matches its camel-case form: the case of its first letter may differ.
+    /// also matches its camel-case form, where the case of its first letter differs, unless the
+    /// rule needs <see cref="Matching.Exact"/>.
     /// </summary>
-    private static bool IsAt(string identifier, int start, string term, bool caseSensitive)
+    private static bool IsAt(string identifier, int start, string term, Matching matching)
     {
         if (start + term.Length > identifier.Length)
         {
             return false;
         }
 
-        if (!caseSensitive)
+        if (matching == Matching.IgnoreCase)
         {
             return string.Compare(identifier, start, term, 0, term.Length, StringComparison.OrdinalIgnoreCase) == 0;
         }
 
+        if (matching == Matching.Exact)
+        {
+            return string.CompareOrdinal(identifier, start, term, 0, term.Length) == 0;
+        }
+
         return char.ToUpperInvariant(identifier[start]) == char.ToUpperInvariant(term[0])
                && string.CompareOrdinal(identifier, start + 1, term, 1, term.Length - 1) == 0;
+    }
+
+    /// <summary>
+    /// A case-sensitive rule matches the camel-case form of its blocked term, unless that form is the
+    /// preferred term: blocking <c>IOS</c> for <c>iOS</c> must still report <c>IOSVersion</c>.
+    /// </summary>
+    private static Matching GetMatching(TerminologyRule rule)
+    {
+        if (!rule.CaseSensitive)
+        {
+            return Matching.IgnoreCase;
+        }
+
+        var preferred = rule.Preferred;
+        var isCamelCaseOfPreferred = !string.IsNullOrEmpty(preferred)
+            && preferred.Length == rule.Blocked.Length
+            && IsAt(preferred, 0, rule.Blocked, Matching.CamelCase);
+
+        return isCamelCaseOfPreferred ? Matching.Exact : Matching.CamelCase;
     }
 
     /// <summary>
