@@ -790,16 +790,9 @@ namespace BlueDotBrigade.Analyzers.Dsl
         }
 
         [TestMethod]
-        public void GetViolation_ReturnsRule_When_EmptyBlockedTerm()
+        public void GetViolation_ReturnsNull_When_EmptyBlockedTerm()
         {
-            // Edge case: Empty blocked term matches at every position (index 0, etc.)
-            // The current implementation returns a rule because IndexOf("", 0) returns 0,
-            // and an empty preferred term at index 0 + 0 doesn't match.
-            //
-            // Note: DSL configurations should avoid empty blocked terms. Consider adding
-            // input validation in DslRuleParser to skip rules with empty blocked terms,
-            // or in TerminologyValidator constructor to reject them. This test documents
-            // current behavior to prevent accidental regressions if validation is added.
+            // An empty blocked term is not a word, so it matches nothing.
             var rules = new List<TerminologyRule>
             {
                 new TerminologyRule("", "Customer", true)
@@ -808,9 +801,7 @@ namespace BlueDotBrigade.Analyzers.Dsl
 
             var result = validator.GetViolation("AnyIdentifier");
 
-            // Current behavior: returns the rule because empty string matches at position 0
-            Assert.IsNotNull(result);
-            Assert.AreEqual("", result.Blocked);
+            Assert.IsNull(result);
         }
 
         [TestMethod]
@@ -864,6 +855,72 @@ namespace BlueDotBrigade.Analyzers.Dsl
 
             Assert.IsNotNull(result);
             Assert.AreEqual("X", result.Blocked);
+        }
+
+        #endregion
+
+        #region Whole-Word Matching (#10)
+
+        [TestMethod]
+        [DataRow("TSVFormatter", "TSV", "Tsv")]
+        [DataRow("RecordMetaDataStore", "MetaData", "Metadata")]
+        [DataRow("CUST_ID", "CUST", "CUSTOMER")]
+        [DataRow("Utf8Reader", "Utf8", "UTF8")]
+        public void GetViolation_ReturnsRule_When_BlockedTermIsWholeWords(string identifier, string blocked, string preferred)
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule(blocked, preferred, true)
+            });
+
+            var result = validator.GetViolation(identifier);
+
+            Assert.IsNotNull(result);
+            Assert.AreEqual(blocked, result.Blocked);
+        }
+
+        [TestMethod]
+        [DataRow("OBTSVS", "TSV", "Tsv")]
+        [DataRow("GUIHelper", "UI", "Ui")]
+        [DataRow("BUILD_NUMBER", "UI", "Ui")]
+        [DataRow("ClientName", "Cli", "CommandLine")]
+        [DataRow("MetaDatabase", "MetaData", "Metadata")]
+        public void GetViolation_ReturnsNull_When_BlockedTermIsPartOfAWord(string identifier, string blocked, string preferred)
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule(blocked, preferred, true)
+            });
+
+            var result = validator.GetViolation(identifier);
+
+            Assert.IsNull(result);
+        }
+
+        [TestMethod]
+        public void GetViolation_ReturnsRule_When_CaseInsensitive_And_BlockedTermIsWholeWord()
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule("ui", "UserInterface", false)
+            });
+
+            Assert.IsNotNull(validator.GetViolation("MainUI"));
+            Assert.IsNull(validator.GetViolation("GUIHelper"));
+            Assert.IsNull(validator.GetViolation("BUILD_NUMBER"));
+        }
+
+        [TestMethod]
+        public void GetViolation_ReturnsNull_When_BlockedTermStartsPreferredTerm()
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule("Meta", "MetaData", true)
+            });
+
+            Assert.IsNull(validator.GetViolation("RecordMetaDataStore"));
+            Assert.IsNotNull(validator.GetViolation("RecordMetaStore"));
+            Assert.IsNotNull(validator.GetViolation("MetaDatabase"));
         }
 
         #endregion

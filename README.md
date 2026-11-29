@@ -34,6 +34,24 @@ If the DSL file isn’t found, the analyzer reports a configuration warning and 
 * `case` — optional; defaults to `sensitive` (`insensitive` also supported)
 * `alias` — nested element for multiple blocked terms
 
+### How a blocked term is matched
+
+The analyzer splits each identifier into words, and a blocked term matches only a whole word or a run of whole words. A word ends:
+
+* where a lower-case letter is followed by a capital: `recordList` is `record` + `List`;
+* at the end of a run of capitals followed by a capital and a lower-case letter: `TSVReader` is `TSV` + `Reader`;
+* at an underscore, or where letters and digits meet: `BUILD_NUMBER` is `BUILD` + `NUMBER`, and `Utf8Text` is `Utf` + `8` + `Text`.
+
+| Identifier | Blocked term | Reported? |
+|---|---|---|
+| `TSVFormatter` | `TSV` | Yes: the word `TSV` |
+| `RecordMetaDataStore` | `MetaData` | Yes: the words `Meta` + `Data` |
+| `OBTSVS` | `TSV` | No: `TSV` isn't a word in it |
+| `GUIHelper` | `UI` | No: the word is `GUI` |
+| `ClientName` | `Cli` | No: the word is `Client` |
+
+A blocked term at the start of the preferred term isn't reported either: blocking `Meta` and preferring `MetaData` allows `RecordMetaDataStore`.
+
 ---
 
 ## 🧱 Installation
