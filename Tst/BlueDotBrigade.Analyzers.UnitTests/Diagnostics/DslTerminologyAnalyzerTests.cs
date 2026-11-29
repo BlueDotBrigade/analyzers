@@ -96,6 +96,88 @@ namespace BlueDotBrigade.Analyzers.Diagnostics
         }
 
         [TestMethod]
+        public async Task Invalid_Xml_Dsl_File_Reports_BDB002_Only()
+        {
+            var test = new CSharpAnalyzerVerifier.Test
+            {
+                TestCode = """
+namespace Sample;
+
+public class OrderService
+{
+    private int ClientValue;
+}
+""",
+            };
+
+            const string invalidXml = """
+<dsl>
+  <term prefer="Timestamp" block="TimeStamp" case="sensitive">
+</dsl>
+""";
+
+            test.TestState.AdditionalFiles.Add(("src/TestProj/dsl.config.xml", invalidXml));
+            test.TestState.AdditionalFiles.Add(("/.editorconfig", "build_property.MSBuildProjectDirectory = src/TestProj"));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB002").WithLocation("src/TestProj/dsl.config.xml", 3, 3));
+
+            await test.RunAsync();
+        }
+
+        [TestMethod]
+        public async Task Incomplete_Term_Reports_BDB002_Only()
+        {
+            var test = new CSharpAnalyzerVerifier.Test
+            {
+                TestCode = """
+namespace Sample;
+
+public class OrderService
+{
+    private int ClientValue;
+}
+""",
+            };
+
+            const string incompleteTermXml = """
+<dsl>
+  <term prefer="Customer" case="sensitive"/>
+</dsl>
+""";
+
+            test.TestState.AdditionalFiles.Add(("src/TestProj/dsl.config.xml", incompleteTermXml));
+            test.TestState.AdditionalFiles.Add(("/.editorconfig", "build_property.MSBuildProjectDirectory = src/TestProj"));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB002").WithLocation("src/TestProj/dsl.config.xml", 2, 4));
+
+            await test.RunAsync();
+        }
+
+        [TestMethod]
+        public async Task Unsupported_Root_Reports_BDB002_Only()
+        {
+            var test = new CSharpAnalyzerVerifier.Test
+            {
+                TestCode = """
+namespace Sample;
+
+public class OrderService
+{
+    private int ClientValue;
+}
+""",
+            };
+
+            // A typo in the root element must not leave the analyzer running silently with no rules.
+            test.TestState.AdditionalFiles.Add(("src/TestProj/dsl.config.xml", "<ds1/>"));
+            test.TestState.AdditionalFiles.Add(("/.editorconfig", "build_property.MSBuildProjectDirectory = src/TestProj"));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB002").WithLocation("src/TestProj/dsl.config.xml", 1, 2));
+
+            await test.RunAsync();
+        }
+
+        [TestMethod]
         public async Task ClassName_Pass_When_UsingPreferredTerm()
         {
             var test = CreateTest("""
