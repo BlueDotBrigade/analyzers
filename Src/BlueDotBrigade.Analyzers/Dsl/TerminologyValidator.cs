@@ -88,7 +88,7 @@ public sealed class TerminologyValidator
         int start,
         string term,
         StringComparison comparison)
-        => EndsAtWordEnd(words, start + term.Length) && IsAt(identifier, start, term, comparison);
+        => IsAt(identifier, start, term, comparison) && EndsAtWordEnd(words, start + term.Length);
 
     private static bool EndsAtWordEnd(List<(int Start, int Length)> words, int end)
     {

@@ -8,7 +8,7 @@ using System.Collections.Generic;
 /// <remarks>
 /// A word ends:
 /// <list type="bullet">
-///   <item>where a lower-case letter is followed by a capital: <c>recordList</c> is <c>record</c>, <c>List</c>.</item>
+///   <item>where a capital follows any other letter that isn't a capital: <c>recordList</c> is <c>record</c>, <c>List</c>.</item>
 ///   <item>at the end of a run of capitals that is followed by a capital and a lower-case letter: <c>TSVReader</c> is <c>TSV</c>, <c>Reader</c>.</item>
 ///   <item>where letters change to digits, or digits to letters: <c>Utf8Text</c> is <c>Utf</c>, <c>8</c>, <c>Text</c>.</item>
 ///   <item>at any character that is neither a letter nor a digit, such as an underscore, which belongs to no word: <c>BUILD_NUMBER</c> is <c>BUILD</c>, <c>NUMBER</c>.</item>
@@ -66,7 +66,7 @@ internal static class IdentifierTokenizer
             return true;
         }
 
-        if (char.IsLower(previous) && char.IsUpper(current))
+        if (!char.IsUpper(previous) && char.IsUpper(current))
         {
             return true;
         }
