@@ -126,21 +126,34 @@ public sealed class TerminologyValidator
         int start,
         string preferred)
     {
-        if (preferred.Length < 2 || !EndsAtWordEnd(words, start + preferred.Length))
+        return IsAcronym(preferred)
+            && EndsAtWordEnd(words, start + preferred.Length)
+            && string.CompareOrdinal(identifier, start, preferred.ToLowerInvariant(), 0, preferred.Length) == 0;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="term"/> is an acronym: two or more characters, with capitals and no lower-case letters,
+    /// such as <c>HTTP</c> or <c>UTF8</c>.
+    /// </summary>
+    private static bool IsAcronym(string term)
+    {
+        if (term.Length < 2)
         {
             return false;
         }
 
-        for (var i = 0; i < preferred.Length; i++)
+        var hasCapital = false;
+        foreach (var c in term)
         {
-            var expected = preferred[i];
-            if (char.IsLower(expected) || identifier[start + i] != char.ToLowerInvariant(expected))
+            if (char.IsLower(c))
             {
                 return false;
             }
+
+            hasCapital |= char.IsUpper(c);
         }
 
-        return true;
+        return hasCapital;
     }
 
     private static bool EndsAtWordEnd(List<(int Start, int Length)> words, int end)
@@ -203,7 +216,8 @@ public sealed class TerminologyValidator
 
     /// <summary>
     /// Returns the preferred term, with its first letter in the identifier's case when a case-sensitive
-    /// term matched in its camel-case form: <c>metaData</c> → <c>metadata</c>.
+    /// term matched in its camel-case form: <c>metaData</c> → <c>metadata</c>. A preferred acronym
+    /// is written all in lower case there, as .NET writes it in camel case: <c>XML</c> → <c>xml</c>.
     /// </summary>
     private static string GetSuggestion(char firstLetter, TerminologyRule rule)
     {
@@ -212,6 +226,11 @@ public sealed class TerminologyValidator
         if (!rule.CaseSensitive || string.IsNullOrEmpty(preferred) || firstLetter == rule.Blocked[0])
         {
             return preferred;
+        }
+
+        if (char.IsLower(firstLetter) && IsAcronym(preferred))
+        {
+            return preferred.ToLowerInvariant();
         }
 
         var first = char.IsLower(firstLetter)

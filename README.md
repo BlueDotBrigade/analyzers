@@ -67,7 +67,7 @@ Fields, parameters and locals start with a lower-case letter, so a case-sensitiv
 | `_metaDataCount`, `metaData` | Yes: use `metadata` |
 | `metadataCount`, `Metadata` | No: the preferred term |
 
-You don't need an `alias` for each camel-case form. A preferred acronym is allowed in lower case, as .NET writes it in camel case: preferring `HTTP` and blocking `Http` allows `httpClient`.
+You don't need an `alias` for each camel-case form. A preferred acronym is allowed, and suggested, all in lower case, as .NET writes it in camel case: preferring `HTTP` and blocking `Http` allows `httpClient`, and preferring `XML` suggests `xml` for `_metaDataCount`.
 
 Write the blocked term in Pascal case, and its camel-case form is matched for you. A rule whose two terms differ only in the first letter, such as blocking `IOS` and preferring `iOS`, matches the exact case instead.
 

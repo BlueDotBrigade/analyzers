@@ -438,6 +438,33 @@ public class Example
             await test.RunAsync();
         }
 
+        [TestMethod]
+        public async Task FieldName_SuggestsLowerCaseAcronym_When_PreferredTermIsAcronym()
+        {
+            const string xml = """
+<dsl>
+  <term prefer="XML" block="MetaData" case="sensitive" />
+</dsl>
+""";
+            var test = CreateInlineTest("""
+namespace Demo;
+
+public class RecordMetaDataStore
+{
+    private int _metaDataCount;
+}
+""", xml);
+
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(3, 14, 3, 33)
+                    .WithArguments("RecordMetaDataStore", "MetaData", " Instead, use: 'XML'"));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(5, 17, 5, 31)
+                    .WithArguments("_metaDataCount", "metaData", " Instead, use: 'xml'"));
+
+            await test.RunAsync();
+        }
+
         private static CSharpAnalyzerVerifier.Test CreateTest(string code)
         {
             var test = new CSharpAnalyzerVerifier.Test
