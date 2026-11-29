@@ -225,11 +225,11 @@ public sealed class DslTerminologyAnalyzer : DiagnosticAnalyzer
 
     private static void ReportIfViolation(Action<Diagnostic> report, Location location, string identifierName, TerminologyValidator validator)
     {
-        var violatedRule = validator.GetViolation(identifierName);
-        if (violatedRule is not null)
+        var violation = validator.FindViolation(identifierName);
+        if (violation is not null)
         {
-            var suffix = violatedRule.Preferred is null ? string.Empty : $" Instead, use: '{violatedRule.Preferred}'";
-            var diag = Diagnostic.Create(Rule, location, identifierName, violatedRule.Blocked, suffix);
+            var suffix = violation.Preferred is null ? string.Empty : $" Instead, use: '{violation.Preferred}'";
+            var diag = Diagnostic.Create(Rule, location, identifierName, violation.Blocked, suffix);
             report(diag);
         }
     }

@@ -65,6 +65,20 @@ Limits:
 * A blocked term must start and end with a letter or digit: an underscore separates words and is never part of one, so `m_` and `_tmp` match nothing.
 * A plural acronym, or an acronym straight after an interface's `I`, isn't a word of its own: `TSV` isn't matched in `GetTSVs` (`Get` + `TS` + `Vs`) or `ITSVReader` (`ITSV` + `Reader`).
 
+### Camel case
+
+Fields, parameters and locals start with a lower-case letter, so a case-sensitive term also matches when only its first letter's case differs. The rest of the term stays case-sensitive, and the suggestion follows the identifier's first letter. With `<term prefer="Metadata" block="MetaData" case="sensitive"/>`:
+
+| Identifier | Reported? |
+|---|---|
+| `RecordMetaDataStore` | Yes: use `Metadata` |
+| `_metaDataCount`, `metaData` | Yes: use `metadata` |
+| `metadataCount`, `Metadata` | No: the preferred term |
+
+You don't need an `alias` for each camel-case form. A preferred acronym is allowed, and suggested, all in lower case, as .NET writes it in camel case: preferring `HTTP` and blocking `Http` allows `httpClient`, and preferring `XML` suggests `xml` for `_metaDataCount`.
+
+Write the blocked term in Pascal case, and its camel-case form is matched for you. A rule whose two terms differ only in the first letter, such as blocking `IOS` and preferring `iOS`, matches the exact case instead.
+
 ---
 
 ## 🧱 Installation
@@ -118,7 +132,7 @@ A project that also runs Text.Analyzers (CA1704, spelling) can keep its terms in
   <Words>
     <Recognized>
       <Word InsteadOf="TSV">Tsv</Word>
-      <Word InsteadOf="MetaData metaData">Metadata</Word>
+      <Word InsteadOf="MetaData">Metadata</Word>
       <Word InsteadOf="Deselect" Case="Insensitive">Unselect</Word>
     </Recognized>
     <Deprecated>
