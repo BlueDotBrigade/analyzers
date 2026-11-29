@@ -406,6 +406,38 @@ public class Holder<CustItem>
             await test.RunAsync();
         }
 
+        [TestMethod]
+        public async Task FieldParameterAndLocal_Fail_When_UsingCamelCaseFormOfBlockedTerm()
+        {
+            const string xml = """
+<dsl>
+  <term prefer="Metadata" block="MetaData" case="sensitive" />
+</dsl>
+""";
+            var test = CreateInlineTest("""
+namespace Demo;
+
+public class Example
+{
+    private int _metaDataCount;
+
+    public void Process(string metaData)
+    {
+        var metadataCount = 0;
+    }
+}
+""", xml);
+
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(5, 17, 5, 31)
+                    .WithArguments("_metaDataCount", "metaData", " Instead, use: 'metadata'"));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB001").WithSpan(7, 32, 7, 40)
+                    .WithArguments("metaData", "metaData", " Instead, use: 'metadata'"));
+
+            await test.RunAsync();
+        }
+
         private static CSharpAnalyzerVerifier.Test CreateTest(string code)
         {
             var test = new CSharpAnalyzerVerifier.Test
@@ -421,19 +453,20 @@ public class Holder<CustItem>
             return test;
         }
 
-        private static CSharpAnalyzerVerifier.Test CreateInlineTest(string code)
+        private const string CustomerDsl = """
+<?xml version="1.0" encoding="utf-8"?>
+<dsl>
+  <term prefer="Customer" block="Cust" case="sensitive" />
+</dsl>
+""";
+
+        private static CSharpAnalyzerVerifier.Test CreateInlineTest(string code, string xml = CustomerDsl)
         {
             var test = new CSharpAnalyzerVerifier.Test
             {
                 TestCode = code,
             };
 
-            const string xml = """
-<?xml version="1.0" encoding="utf-8"?>
-<dsl>
-  <term prefer="Customer" block="Cust" case="sensitive" />
-</dsl>
-""";
             test.TestState.AdditionalFiles.Add(("src/TestProj/dsl.config.xml", xml));
             test.TestState.AdditionalFiles.Add(("/.editorconfig", "build_property.MSBuildProjectDirectory = src/TestProj"));
 

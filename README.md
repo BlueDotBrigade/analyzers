@@ -52,6 +52,18 @@ The analyzer splits each identifier into words, and a blocked term matches only 
 
 A blocked term at the start of the preferred term isn't reported either: blocking `Meta` and preferring `MetaData` allows `RecordMetaDataStore`.
 
+### Camel case
+
+Fields, parameters and locals start with a lower-case letter, so a case-sensitive term also matches when only its first letter's case differs. The rest of the term stays case-sensitive, and the suggestion follows the identifier's first letter. With `<term prefer="Metadata" block="MetaData" case="sensitive"/>`:
+
+| Identifier | Reported? |
+|---|---|
+| `RecordMetaDataStore` | Yes: use `Metadata` |
+| `_metaDataCount`, `metaData` | Yes: use `metadata` |
+| `metadataCount`, `Metadata` | No: the preferred term |
+
+You don't need an `alias` for each camel-case form. A preferred acronym is allowed in lower case, as .NET writes it in camel case: preferring `HTTP` and blocking `Http` allows `httpClient`.
+
 ---
 
 ## 🧱 Installation
@@ -105,7 +117,7 @@ A project that also runs Text.Analyzers (CA1704, spelling) can keep its terms in
   <Words>
     <Recognized>
       <Word InsteadOf="TSV">Tsv</Word>
-      <Word InsteadOf="MetaData metaData">Metadata</Word>
+      <Word InsteadOf="MetaData">Metadata</Word>
       <Word InsteadOf="Deselect" Case="Insensitive">Unselect</Word>
     </Recognized>
     <Deprecated>

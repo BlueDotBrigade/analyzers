@@ -91,7 +91,7 @@ namespace BlueDotBrigade.Analyzers.Dsl
         }
 
         [TestMethod]
-        public void GetViolation_ReturnsNull_When_CaseSensitive_And_DifferentCase()
+        public void GetViolation_ReturnsNull_When_CaseSensitive_And_CaseDiffersAfterFirstLetter()
         {
             var rules = new List<TerminologyRule>
             {
@@ -99,7 +99,7 @@ namespace BlueDotBrigade.Analyzers.Dsl
             };
             var validator = new TerminologyValidator(rules);
 
-            var result = validator.GetViolation("custValue");
+            var result = validator.GetViolation("CUSTValue");
 
             Assert.IsNull(result);
         }
@@ -408,19 +408,20 @@ namespace BlueDotBrigade.Analyzers.Dsl
         }
 
         [TestMethod]
-        public void GetViolation_ReturnsNull_When_LowercaseMetadata_Not_Blocked_CaseSensitive()
+        public void GetViolation_ReturnsRule_When_LowercaseMetadata_IsCamelCaseFormOfBlockedTerm()
         {
-            // When blocking "Metadata" (capital M) with case-sensitive rule,
-            // "metadata" (lowercase m) should NOT be blocked
+            // "metadata" is the camel-case form of the blocked "Metadata", as a local or parameter would write it
             var rules = new List<TerminologyRule>
             {
                 new TerminologyRule("Metadata", "MetaData", true)
             };
             var validator = new TerminologyValidator(rules);
 
-            var result = validator.GetViolation("metadata");
+            var result = validator.FindViolation("metadata");
 
-            Assert.IsNull(result);
+            Assert.IsNotNull(result);
+            Assert.AreEqual("metadata", result.Blocked);
+            Assert.AreEqual("metaData", result.Preferred);
         }
 
         [TestMethod]
@@ -925,22 +926,130 @@ namespace BlueDotBrigade.Analyzers.Dsl
 
         #endregion
 
+        #region Camel-Case Form of a Case-Sensitive Term (#11)
+
+        [TestMethod]
+        [DataRow("RecordMetaDataStore", "MetaData", "Metadata")]
+        [DataRow("_metaDataCount", "metaData", "metadata")]
+        [DataRow("metaData", "metaData", "metadata")]
+        public void FindViolation_ReturnsViolation_When_MetaDataIsBlocked(string identifier, string blocked, string preferred)
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule("MetaData", "Metadata", true)
+            });
+
+            var result = validator.FindViolation(identifier);
+
+            Assert.IsNotNull(result);
+            Assert.AreEqual("MetaData", result.Rule.Blocked);
+            Assert.AreEqual(blocked, result.Blocked);
+            Assert.AreEqual(preferred, result.Preferred);
+        }
+
+        [TestMethod]
+        [DataRow("metadataCount")]
+        [DataRow("Metadata")]
+        [DataRow("metadata")]
+        [DataRow("METADATA")]
+        public void FindViolation_ReturnsNull_When_MetaDataIsBlocked_And_CaseDiffersAfterFirstLetter(string identifier)
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule("MetaData", "Metadata", true)
+            });
+
+            Assert.IsNull(validator.FindViolation(identifier));
+        }
+
+        [TestMethod]
+        [DataRow("Tsv")]
+        [DataRow("tsvLine")]
+        public void FindViolation_ReturnsNull_When_TSVIsBlocked_And_PreferredTermIsUsed(string identifier)
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule("TSV", "Tsv", true)
+            });
+
+            Assert.IsNull(validator.FindViolation(identifier));
+        }
+
+        [TestMethod]
+        public void FindViolation_ReturnsViolation_When_TimeStampIsBlocked_And_CamelCaseFormIsUsed()
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule("TimeStamp", "Timestamp", true)
+            });
+
+            var result = validator.FindViolation("timeStamp");
+
+            Assert.IsNotNull(result);
+            Assert.AreEqual("timestamp", result.Preferred);
+        }
+
+        [TestMethod]
+        [DataRow("Io", "IO", "ioStream")]
+        [DataRow("Http", "HTTP", "httpClient")]
+        public void FindViolation_ReturnsNull_When_CamelCaseFormOfPreferredAcronymIsUsed(string blocked, string preferred, string identifier)
+        {
+            // .NET writes a leading acronym in lower case in camel case, so "httpClient" uses the preferred "HTTP".
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule(blocked, preferred, true)
+            });
+
+            Assert.IsNull(validator.FindViolation(identifier));
+        }
+
+        [TestMethod]
+        public void FindViolation_ReturnsPreferredTermUnchanged_When_RuleIsCaseInsensitive()
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule("Cust", "Customer", false)
+            });
+
+            var result = validator.FindViolation("custValue");
+
+            Assert.IsNotNull(result);
+            Assert.AreEqual("cust", result.Blocked);
+            Assert.AreEqual("Customer", result.Preferred);
+        }
+
+        [TestMethod]
+        public void FindViolation_ReturnsNullPreferredTerm_When_RuleHasNoPreferredTerm()
+        {
+            var validator = new TerminologyValidator(new List<TerminologyRule>
+            {
+                new TerminologyRule("Cust", null, true)
+            });
+
+            var result = validator.FindViolation("custValue");
+
+            Assert.IsNotNull(result);
+            Assert.IsNull(result.Preferred);
+        }
+
+        #endregion
+
         #region TerminologyValidator Behavior with CaseSensitive
 
         [TestMethod]
         public void GetViolation_Respects_CaseSensitive_True()
         {
-            // Case-sensitive rule: blocked "Cust" does NOT match lowercase "cust"
+            // Case-sensitive rule: only the first letter's case may differ from blocked "Cust"
             var rules = new List<TerminologyRule>
             {
                 new TerminologyRule("Cust", "Customer", true)
             };
             var validator = new TerminologyValidator(rules);
 
-            var resultLower = validator.GetViolation("custValue");
+            var resultUpper = validator.GetViolation("CUSTValue");
             var resultExact = validator.GetViolation("CustValue");
 
-            Assert.IsNull(resultLower, "Lowercase should not match when CaseSensitive is true.");
+            Assert.IsNull(resultUpper, "Capitals after the first letter should not match when CaseSensitive is true.");
             Assert.IsNotNull(resultExact, "Exact case should match when CaseSensitive is true.");
             Assert.AreEqual("Cust", resultExact.Blocked);
         }

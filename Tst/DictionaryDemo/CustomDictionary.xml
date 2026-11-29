@@ -12,7 +12,7 @@ Microsoft's Code Analysis dictionary format, read by two analyzers:
     <Recognized>
       <Word>Formatter</Word>
       <Word InsteadOf="TSV">Tsv</Word>
-      <Word InsteadOf="MetaData metaData">Metadata</Word>
+      <Word InsteadOf="MetaData">Metadata</Word>
       <Word InsteadOf="Deselect" Case="Insensitive">Unselect</Word>
     </Recognized>
     <Deprecated>
