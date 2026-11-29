@@ -101,7 +101,7 @@ public sealed class TerminologyValidator
         int start,
         string term,
         bool caseSensitive)
-        => EndsAtWordEnd(words, start + term.Length) && IsAt(identifier, start, term, caseSensitive);
+        => IsAt(identifier, start, term, caseSensitive) && EndsAtWordEnd(words, start + term.Length);
 
     /// <summary>
     /// Whether the identifier has the camel-case form of an acronym at <paramref name="start"/>,

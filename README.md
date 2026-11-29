@@ -52,6 +52,11 @@ The analyzer splits each identifier into words, and a blocked term matches only 
 
 A blocked term at the start of the preferred term isn't reported either: blocking `Meta` and preferring `MetaData` allows `RecordMetaDataStore`.
 
+Limits:
+
+* A blocked term must start and end with a letter or digit: an underscore separates words and is never part of one, so `m_` and `_tmp` match nothing.
+* A plural acronym, or an acronym straight after an interface's `I`, isn't a word of its own: `TSV` isn't matched in `GetTSVs` (`Get` + `TS` + `Vs`) or `ITSVReader` (`ITSV` + `Reader`).
+
 ### Camel case
 
 Fields, parameters and locals start with a lower-case letter, so a case-sensitive term also matches when only its first letter's case differs. The rest of the term stays case-sensitive, and the suggestion follows the identifier's first letter. With `<term prefer="Metadata" block="MetaData" case="sensitive"/>`:
