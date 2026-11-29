@@ -54,7 +54,7 @@ A blocked term at the start of the preferred term isn't reported either: blockin
 
 Limits:
 
-* A blocked term is made of words, so write it with letters and digits only: an underscore separates words and is never part of one, so `m_` and `_tmp` match nothing.
+* A blocked term must start and end with a letter or digit: an underscore separates words and is never part of one, so `m_` and `_tmp` match nothing.
 * A plural acronym, or an acronym straight after an interface's `I`, isn't a word of its own: `TSV` isn't matched in `GetTSVs` (`Get` + `TS` + `Vs`) or `ITSVReader` (`ITSV` + `Reader`).
 
 ---
