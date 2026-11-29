@@ -230,17 +230,27 @@ namespace BlueDotBrigade.Analyzers.Dsl
         }
 
         [TestMethod]
-        public void Parse_ReturnsEmptyList_When_RootIsNotDsl()
+        public void Parse_ReturnsEmptyList_When_DslIsSelfClosing()
         {
-            const string xml = "<config><term prefer=\"Customer\" block=\"Client\"/></config>";
-
-            var rules = DslRuleParser.Parse(xml);
+            var rules = DslRuleParser.Parse("<dsl/>");
 
             Assert.AreEqual(0, rules.Count);
         }
 
         [TestMethod]
-        public void Parse_SkipsTerm_When_PreferAttributeMissing()
+        [DataRow("<config><term prefer=\"Customer\" block=\"Client\"/></config>", "config")]
+        [DataRow("<ds1/>", "ds1")]
+        public void Parse_ThrowsDslParseException_When_RootIsNotSupported(string xml, string rootName)
+        {
+            var exception = Assert.ThrowsExactly<DslParseException>(() => DslRuleParser.Parse(xml));
+
+            Assert.AreEqual(1, exception.LineNumber);
+            Assert.AreEqual(2, exception.LinePosition);
+            StringAssert.Contains(exception.Message, $"'{rootName}'");
+        }
+
+        [TestMethod]
+        public void Parse_ThrowsDslParseException_When_PreferAttributeMissing()
         {
             const string xml = """
                 <dsl>
@@ -248,9 +258,10 @@ namespace BlueDotBrigade.Analyzers.Dsl
                 </dsl>
                 """;
 
-            var rules = DslRuleParser.Parse(xml);
+            var exception = Assert.ThrowsExactly<DslParseException>(() => DslRuleParser.Parse(xml));
 
-            Assert.AreEqual(0, rules.Count);
+            Assert.AreEqual(2, exception.LineNumber);
+            StringAssert.Contains(exception.Message, "'prefer'");
         }
 
         [TestMethod]

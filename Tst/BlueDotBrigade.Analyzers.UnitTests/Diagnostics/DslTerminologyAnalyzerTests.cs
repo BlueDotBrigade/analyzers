@@ -154,6 +154,30 @@ public class OrderService
         }
 
         [TestMethod]
+        public async Task Unsupported_Root_Reports_BDB002_Only()
+        {
+            var test = new CSharpAnalyzerVerifier.Test
+            {
+                TestCode = """
+namespace Sample;
+
+public class OrderService
+{
+    private int ClientValue;
+}
+""",
+            };
+
+            // A typo in the root element must not leave the analyzer running silently with no rules.
+            test.TestState.AdditionalFiles.Add(("src/TestProj/dsl.config.xml", "<ds1/>"));
+            test.TestState.AdditionalFiles.Add(("/.editorconfig", "build_property.MSBuildProjectDirectory = src/TestProj"));
+            test.ExpectedDiagnostics.Add(
+                CSharpAnalyzerVerifier.Diagnostic("BDB002").WithLocation("src/TestProj/dsl.config.xml", 1, 2));
+
+            await test.RunAsync();
+        }
+
+        [TestMethod]
         public async Task ClassName_Pass_When_UsingPreferredTerm()
         {
             var test = CreateTest("""

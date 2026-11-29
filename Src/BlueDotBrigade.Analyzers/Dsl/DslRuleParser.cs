@@ -39,6 +39,10 @@ public static class DslRuleParser
     /// </summary>
     /// <param name="doc">The XDocument to parse.</param>
     /// <returns>A list of <see cref="TerminologyRule"/> objects parsed from the document.</returns>
+    /// <exception cref="DslParseException">
+    /// Thrown when the root element is neither <c>dsl</c> nor <c>Dictionary</c>, or a <c>term</c> lacks
+    /// a <c>prefer</c> attribute or a blocked term, so that a typo can't silently disable the checks.
+    /// </exception>
     public static List<TerminologyRule> ParseDocument(XDocument doc)
     {
         var list = new List<TerminologyRule>();
@@ -49,9 +53,16 @@ public static class DslRuleParser
             return ParseDictionary(root);
         }
 
-        if (root is null || !string.Equals(root.Name.LocalName, "dsl", StringComparison.OrdinalIgnoreCase))
+        if (root is null)
         {
             return list;
+        }
+
+        if (!string.Equals(root.Name.LocalName, "dsl", StringComparison.OrdinalIgnoreCase))
+        {
+            throw CreateException(
+                root,
+                $"Root element '{root.Name.LocalName}' is not supported: expected 'dsl' or 'Dictionary'");
         }
 
         foreach (var t in root.Elements("term"))
@@ -59,7 +70,7 @@ public static class DslRuleParser
             var prefer = (string)t.Attribute("prefer");
             if (string.IsNullOrWhiteSpace(prefer))
             {
-                continue;
+                throw CreateException(t, "Element 'term' is invalid: expected a non-empty 'prefer' attribute");
             }
 
             var caseAttr = (string)t.Attribute("case");
@@ -84,18 +95,30 @@ public static class DslRuleParser
 
             if (string.IsNullOrWhiteSpace(blockedAttr) && !hasAliasWithBlock)
             {
-                var lineInfo = (IXmlLineInfo)t;
-                var locationSuffix = lineInfo.HasLineInfo()
-                    ? $" (line {lineInfo.LineNumber}, position {lineInfo.LinePosition})"
-                    : string.Empty;
-                throw new DslParseException(
-                    $"Element 'term' is invalid: expected a non-empty 'block' attribute or at least one 'alias' element with a non-empty 'block' attribute{locationSuffix}.",
-                    lineInfo.HasLineInfo() ? lineInfo.LineNumber : null,
-                    lineInfo.HasLineInfo() ? lineInfo.LinePosition : null);
+                throw CreateException(
+                    t,
+                    "Element 'term' is invalid: expected a non-empty 'block' attribute or at least one 'alias' element with a non-empty 'block' attribute");
             }
         }
 
         return list;
+    }
+
+    /// <summary>
+    /// Creates a <see cref="DslParseException"/> that names where <paramref name="element"/> is, when the document has line information.
+    /// </summary>
+    private static DslParseException CreateException(XElement element, string message)
+    {
+        var lineInfo = (IXmlLineInfo)element;
+        if (!lineInfo.HasLineInfo())
+        {
+            return new DslParseException($"{message}.");
+        }
+
+        return new DslParseException(
+            $"{message} (line {lineInfo.LineNumber}, position {lineInfo.LinePosition}).",
+            lineInfo.LineNumber,
+            lineInfo.LinePosition);
     }
 
     /// <summary>

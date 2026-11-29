@@ -16,7 +16,7 @@ If the DSL file isn’t found, the analyzer reports a configuration warning and 
 
 - `BDB000` — Expected DSL file not found.
 - `BDB001` — Identifier contains a blocked term from the DSL.
-- `BDB002` — DSL file exists but is invalid and could not be parsed.
+- `BDB002` — DSL file exists but is invalid: malformed XML, a root element other than `<dsl>` or `<Dictionary>`, or a `<term>` without `prefer` or a blocked term. The diagnostic points to the line in the DSL file.
 
 ---
 
