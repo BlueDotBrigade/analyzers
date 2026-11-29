@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Xml;
 
 using BlueDotBrigade.Analyzers.Dsl;
 using BlueDotBrigade.Analyzers.Utilities;
@@ -11,6 +12,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
 
 /// <summary>
 /// BDB001 flags identifiers whose names contain a blocked term (from DSL XML),
@@ -44,8 +46,18 @@ public sealed class DslTerminologyAnalyzer : DiagnosticAnalyzer
         description: "The analyzer did not find the DSL configuration file and will not flag any identifiers. Provide a DSL file to enable checks.",
         customTags: new[] { "CompilationEnd" });
 
+    private static readonly DiagnosticDescriptor InvalidConfigRule = new(
+        id: "BDB002",
+        title: "DSL configuration is invalid",
+        messageFormat: "DSL file '{0}' is invalid: {1}",
+        category: "Configuration",
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "The analyzer found the DSL configuration file but could not parse it.",
+        customTags: new[] { "CompilationEnd" });
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics
-        => ImmutableArray.Create(Rule, MissingConfigRule);
+        => ImmutableArray.Create(Rule, MissingConfigRule, InvalidConfigRule);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -59,7 +71,8 @@ public sealed class DslTerminologyAnalyzer : DiagnosticAnalyzer
             var selected = AnalyzerOptionsHelper.SelectDslAdditionalText(startCtx.Options, targetFileName, projectDir);
 
             var rules = new List<TerminologyRule>();
-            var hasConfig = false;
+            var invalidConfigMessage = string.Empty;
+            var invalidConfigLocation = Location.None;
 
             if (selected is not null)
             {
@@ -69,21 +82,37 @@ public sealed class DslTerminologyAnalyzer : DiagnosticAnalyzer
                     try
                     {
                         rules = DslRuleParser.Parse(text.ToString());
-                        hasConfig = true;
                     }
-                    catch
+                    catch (DslParseException ex)
                     {
-                        // invalid XML => treat as missing
-                        hasConfig = false;
+                        invalidConfigMessage = ex.Message;
+                        invalidConfigLocation = GetLocationForLineAndPosition(selected.Path, text, ex.LineNumber, ex.LinePosition);
                     }
+                    catch (XmlException ex)
+                    {
+                        invalidConfigMessage = ex.Message;
+                        invalidConfigLocation = GetLocationForLineAndPosition(selected.Path, text, ex.LineNumber, ex.LinePosition);
+                    }
+                }
+                else
+                {
+                    invalidConfigMessage = $"Could not read DSL file '{selected.Path}'.";
                 }
             }
 
-            if (!hasConfig)
+            if (selected is null)
             {
                 startCtx.RegisterCompilationEndAction(endCtx =>
                 {
                     var diag = Diagnostic.Create(MissingConfigRule, Location.None, targetFileName, DslDefaults.DefaultDslXml);
+                    endCtx.ReportDiagnostic(diag);
+                });
+            }
+            else if (!string.IsNullOrWhiteSpace(invalidConfigMessage))
+            {
+                startCtx.RegisterCompilationEndAction(endCtx =>
+                {
+                    var diag = Diagnostic.Create(InvalidConfigRule, invalidConfigLocation, targetFileName, invalidConfigMessage);
                     endCtx.ReportDiagnostic(diag);
                 });
             }
@@ -203,5 +232,26 @@ public sealed class DslTerminologyAnalyzer : DiagnosticAnalyzer
             var diag = Diagnostic.Create(Rule, location, identifierName, violation.Blocked, suffix);
             report(diag);
         }
+    }
+
+    private static Location GetLocationForLineAndPosition(string path, SourceText text, int? lineNumber, int? linePosition)
+    {
+        if (lineNumber is null || lineNumber.Value <= 0 || text.Lines.Count == 0)
+        {
+            return Location.None;
+        }
+
+        var lineIndex = Math.Min(lineNumber.Value - 1, text.Lines.Count - 1);
+        var line = text.Lines[lineIndex];
+        var characterIndex = 0;
+        if (linePosition is not null && linePosition.Value > 0)
+        {
+            characterIndex = Math.Min(linePosition.Value - 1, line.End - line.Start);
+        }
+
+        var position = line.Start + characterIndex;
+        var span = new TextSpan(position, 0);
+        var linePositionSpan = new LinePositionSpan(new LinePosition(lineIndex, characterIndex), new LinePosition(lineIndex, characterIndex));
+        return Location.Create(path, span, linePositionSpan);
     }
 }
